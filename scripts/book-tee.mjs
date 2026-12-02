@@ -933,7 +933,7 @@ async function waitForRelease(page, gridUrl, linksBeforeRelease) {
   while (Date.now() - start < maxMs) {
     attempt += 1;
     for (const link of wanted) {
-      if (await waitVisible(link, attempt === 1 ? 3000 : 500)) {
+      if (await waitVisible(link, attempt === 1 ? 1000 : 250)) {
         console.log(`[${ts()}] Release visible (preferred time bookable) after ${attempt} check(s).`);
         return true;
       }
@@ -944,7 +944,9 @@ async function waitForRelease(page, gridUrl, linksBeforeRelease) {
       return true;
     }
     console.log(`[${ts()}] Release not visible yet (check ${attempt}, ${count} Book links). Reloading grid.`);
-    await sleep(1500);
+    // Fast for the first 30s after 19:00 (slots usually open within seconds),
+    // then ease off so the club's server isn't hammered for the full 3 minutes.
+    await sleep(Date.now() - start < 30000 ? 200 : 1500);
     await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
     await dismissCookieBanner(page);
     if (await acceptCodeOfConductIfPresent(page)) {
