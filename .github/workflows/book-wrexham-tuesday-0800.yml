@@ -1,4 +1,4 @@
-name: Book Wrexham Tuesday 08:40 tee
+name: Book Wrexham Tuesday tee
 
 on:
   schedule:
@@ -68,7 +68,7 @@ jobs:
       TZ: Europe/London
       BOOKING_URL: https://www.wrexhamgolfclub.co.uk/memberbooking/
       LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
-      PRIMARY_TEE_TIME: "08:40"
+      PRIMARY_TEE_TIME: "08:00"
       SECONDARY_TEE_TIME: ""
       FALLBACK_WINDOW_START: "07:50"
       FALLBACK_WINDOW_END: "08:40"
@@ -167,7 +167,15 @@ jobs:
       - name: Book tee
         if: steps.go.outputs.run == 'true'
         shell: bash
-        run: npm run book
+        run: |
+          # Winter rule: up to and including 31 March 2027 books 08:40.
+          # From 1 April 2027 it goes back to 08:00 automatically.
+          target="${TARGET_DATE:-$(date -d '+7 days' +%Y-%m-%d)}"
+          if [[ "$target" < "2027-04-01" ]]; then
+            export PRIMARY_TEE_TIME="08:40"
+          fi
+          echo "Target date $target - tee time $PRIMARY_TEE_TIME"
+          npm run book
 
       # Marked only once the booking actually succeeds (default step condition
       # requires the job to still be in success status) - NOT before "Book tee"
