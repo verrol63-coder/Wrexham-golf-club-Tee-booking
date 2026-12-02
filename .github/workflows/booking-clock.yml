@@ -1,0 +1,72 @@
+name: Booking clock
+
+# GitHub's own schedule started booking jobs hours late, sometimes the next
+# day (29 Nov, 2 Dec 2026). This workflow is a clock that stays running on
+# GitHub: each run lasts ~5.5 hours, then starts the next one itself. Runs
+# started by a workflow (workflow_dispatch) begin within seconds, unlike
+# scheduled ones. At 18:35-18:50 London on Sun/Tue/Thu it starts that day's
+# booking workflow, which then logs in at 18:59 and books at 19:00.
+#
+# Starts itself when this file is pushed. The schedule below only exists to
+# restart the clock if the chain ever breaks; it does not need to be on time.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/booking-clock.yml
+  workflow_dispatch:
+  schedule:
+    - cron: "7 */3 * * *"
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  # One clock running, at most one queued behind it - never a second clock.
+  group: booking-clock
+  cancel-in-progress: false
+
+jobs:
+  clock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      TZ: Europe/London
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Watch the clock and start bookings
+        shell: bash
+        run: |
+          end=$(( $(date +%s) + 335 * 60 ))
+          started=""
+          echo "Clock started $(date '+%a %F %H:%M:%S %Z')"
+          while [ "$(date +%s)" -lt "$end" ]; do
+            day=$(date +%a); hm=$(date +%H%M); today=$(date +%F)
+            case "$day" in
+              Sun) wf=book-wrexham-tee.yml ;;
+              Tue) wf=book-wrexham-tuesday-0800.yml ;;
+              Thu) wf=book-wrexham-thursday-0800.yml ;;
+              *)   wf="" ;;
+            esac
+            if [ -n "$wf" ] && [ "$hm" -ge 1835 ] && [ "$hm" -le 1850 ] && [ "$started" != "$today" ]; then
+              echo "$(date '+%H:%M:%S') Starting $wf for $day"
+              if gh workflow run "$wf" -R "$REPO" -f source=clock; then
+                started="$today"
+              else
+                echo "Dispatch failed - will retry in 30s"
+              fi
+            fi
+            sleep 30
+          done
+
+      - name: Start the next clock run
+        if: always()
+        shell: bash
+        run: |
+          for i in 1 2 3 4 5; do
+            gh workflow run booking-clock.yml -R "$REPO" && exit 0
+            echo "Re-dispatch failed, retrying"; sleep 20
+          done
+          exit 1

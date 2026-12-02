@@ -37,6 +37,11 @@ on:
         description: "Optional target date, YYYY-MM-DD. Blank means the Thursday 7 days ahead."
         required: false
         type: string
+      source:
+        description: "Leave as manual. 'clock' is set by the booking clock workflow."
+        required: false
+        default: "manual"
+        type: string
       dry_run:
         description: "Run without submitting the final booking"
         required: true
@@ -89,8 +94,13 @@ jobs:
           echo "today=$(date +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
           now=$(date +%H%M)
           echo "London time now: $now (event: ${{ github.event_name }})"
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$now" -gt 1930 ]; then
-            echo "Scheduled run started after 19:30 London - too late, skipping so it cannot surprise-book."
+          day=$(date +%a)
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.source }}" = "clock" ]; then automatic=true; else automatic=false; fi
+          if [ "$automatic" = "true" ] && [ "$day" != "$BOOKING_WEEKDAYS" ]; then
+            echo "Automatic run started on $day, not $BOOKING_WEEKDAYS (GitHub started it late) - skipping so it cannot book the wrong day."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ "$automatic" = "true" ] && [ "$now" -gt 1930 ]; then
+            echo "Automatic run started after 19:30 London - too late, skipping so it cannot surprise-book."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -98,7 +108,7 @@ jobs:
 
       - name: Check if today's booking was already attempted
         id: marker
-        if: github.event_name == 'schedule' && steps.gate.outputs.skip != 'true'
+        if: (github.event_name == 'schedule' || github.event.inputs.source == 'clock') && steps.gate.outputs.skip != 'true'
         uses: actions/cache/restore@v4
         with:
           path: .booking-attempted
@@ -167,12 +177,12 @@ jobs:
       # trying. Now a failed attempt leaves the marker unset so the next queued
       # trigger gets a real chance to retry.
       - name: Mark today's booking as attempted (stops queued duplicate runs)
-        if: steps.go.outputs.run == 'true' && github.event_name == 'schedule'
+        if: steps.go.outputs.run == 'true' && (github.event_name == 'schedule' || github.event.inputs.source == 'clock')
         shell: bash
         run: echo "attempted ${{ github.run_id }}" > .booking-attempted
 
       - name: Save attempted marker
-        if: steps.go.outputs.run == 'true' && github.event_name == 'schedule'
+        if: steps.go.outputs.run == 'true' && (github.event_name == 'schedule' || github.event.inputs.source == 'clock')
         uses: actions/cache/save@v4
         with:
           path: .booking-attempted
