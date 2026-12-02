@@ -1,4 +1,4 @@
-name: Book Wrexham Tuesday 08:00 tee
+name: Book Wrexham Tuesday 08:40 tee
 
 on:
   schedule:
@@ -68,7 +68,7 @@ jobs:
       TZ: Europe/London
       BOOKING_URL: https://www.wrexhamgolfclub.co.uk/memberbooking/
       LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
-      PRIMARY_TEE_TIME: "08:00"
+      PRIMARY_TEE_TIME: "08:40"
       SECONDARY_TEE_TIME: ""
       FALLBACK_WINDOW_START: "07:50"
       FALLBACK_WINDOW_END: "08:40"
