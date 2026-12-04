@@ -191,6 +191,7 @@ async function main() {
     // though the slot was still free (Thu 3 Dec: failed 19:00:39, slot still
     // free the next day). Only manual runs without the 19:00 wait try once.
     const retryUntil = parseClock(env("RETRY_UNTIL", "19:05")).minutes;
+    const manualRetryPasses = Number(env("MANUAL_RETRY_PASSES", "3"));
     let pass = 0;
     while (true) {
       pass += 1;
@@ -267,8 +268,20 @@ async function main() {
       }
 
 
-      const nowParts = londonNow();
-      if (!config.waitFor1900 || nowParts.hour * 60 + nowParts.minute >= retryUntil) break;
+      if (config.waitFor1900) {
+        const nowParts = londonNow();
+        if (nowParts.hour * 60 + nowParts.minute >= retryUntil) break;
+      } else if (pass >= manualRetryPasses) {
+        // Manual/custom dispatches (WAIT_FOR_1900=false) used to break after
+        // exactly one pass, with no protection against the grid not having
+        // finished rendering its Book links yet right after the Code of
+        // Conduct consent navigation - confirmed from a real run that read 0
+        // links across an entire fallback window seconds after a different
+        // run found 30+ in the same window. A few bounded extra passes absorb
+        // that transient race without turning a manual dispatch into a
+        // long-running job.
+        break;
+      }
     }
 
     throw new Error(
