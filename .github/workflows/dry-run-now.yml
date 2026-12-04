@@ -19,9 +19,10 @@ jobs:
       TZ: Europe/London
       BOOKING_URL: https://www.wrexhamgolfclub.co.uk/memberbooking/
       LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
-      PRIMARY_TEE_TIME: "17:40"
-      SECONDARY_TEE_TIME: "17:50"
-      PLAYER_NAMES: "Verrol Skerritt|Richard Roberts|Dean Holmes|Eddie Buckley"
+      PRIMARY_TEE_TIME: "08:40"
+      SECONDARY_TEE_TIME: ""
+      PLAYER_NAMES: "Verrol Skerritt"
+      TARGET_DATE: "2026-12-10"
       COURSE_ID: "779"
       GROUP_ID: "1"
       REQUIRE_BOOKING_WINDOW: "false"

@@ -53,7 +53,24 @@ const config = {
 
 const candidateTimes = [config.primaryTime, config.secondaryTime].filter(Boolean);
 
-await main();
+// Keep the last log lines so a failure can be published as a GitHub
+// annotation: annotations are readable on the public run page and API
+// without signing in, unlike the raw job log.
+const recentLog = [];
+const originalLog = console.log.bind(console);
+console.log = (...args) => {
+  recentLog.push(args.map(String).join(" "));
+  if (recentLog.length > 40) recentLog.shift();
+  originalLog(...args);
+};
+
+await main().catch((error) => {
+  const escape = (text) => String(text).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  originalLog(`::error title=Booking failed::${escape(error.message)}`);
+  originalLog(`::warning title=Last log lines before failure::${escape(recentLog.join("\n"))}`);
+  originalLog(error.stack || error.message);
+  process.exitCode = 1;
+});
 
 async function main() {
   validateConfig();
