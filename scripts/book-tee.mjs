@@ -1086,9 +1086,15 @@ function buildBookingUrl(dateParam) {
 }
 
 function buildEditBookingUrl(editId) {
+  // Confirmed from real diagnostics: memberbooking/?edit=<id>&newbooking=1
+  // (the previous URL here) renders a page with only Player 1 and no
+  // partner rows at all, so completePartnerDetails can never find an Enter
+  // Details link for Player 2+ on it. member_teetime.php?edit=<id> is the
+  // page that actually shows every player slot with its Enter Details link.
   const url = new URL(config.bookingUrl);
+  url.pathname = "/member_teetime.php";
+  url.search = "";
   url.searchParams.set("edit", editId);
-  url.searchParams.set("newbooking", "1");
   return url.toString();
 }
 
