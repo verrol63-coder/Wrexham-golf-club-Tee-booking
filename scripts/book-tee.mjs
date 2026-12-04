@@ -52,6 +52,7 @@ const config = {
 };
 
 let submittedSlot = "";
+const TAKEN_WHILE_VIEWING = /booked whilst you were viewing|return to the tee times and try again/i;
 
 const candidateTimes = [config.primaryTime, config.secondaryTime].filter(Boolean);
 
@@ -383,9 +384,8 @@ async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
     throw new Error("A payment screen appeared, but this member booking should require no payment. Stopping.");
   }
 
-  await saveScreenshot(page, `ready-${time.replace(":", "")}.png`);
-
   if (config.dryRun) {
+    await saveScreenshot(page, `ready-${time.replace(":", "")}.png`);
     console.log(`Dry run reached the booking screen for ${time}. No final submit clicked.`);
     return "dry-run";
   }
@@ -403,8 +403,19 @@ async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
     (text) =>
       isConfirmationText(text) ||
       isProvisionalBookingText(text) ||
+      TAKEN_WHILE_VIEWING.test(text) ||
       /payment|card number|checkout|pay now/i.test(text)
   );
+  if (TAKEN_WHILE_VIEWING.test(finalText)) {
+    // Site rejected the submit: nothing was reserved, so it is safe to try
+    // the next time (4 Dec live run: this text was treated as "unclear",
+    // costing ~10s and blocking the backup time).
+    console.log(`[${ts()}] ${time} was taken by someone else just before our submit; moving on.`);
+    submittedSlot = "";
+    await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+    await dismissCookieBanner(page);
+    return "unavailable";
+  }
   if (isProvisionalBookingText(finalText)) {
     console.log(`Provisional booking held for ${time}; entering playing partner details.`);
     await completePartnerDetails(page, time, config.players);
@@ -518,11 +529,15 @@ function confirmationCheckText(page) {
 async function guardAgainstUnexpectedScreens(page, time) {
   const body = await bodyText(page);
 
-  if (await waitVisible(page.locator("#memberid, #pin").first(), 1000)) {
+  // isVisible() checks instantly. These used waitVisible(…, 1000), which waited
+  // the full second each when the fields were (normally) absent: 2s lost per
+  // attempt in the race window (4 Dec test: slot taken by someone else while
+  // we were still 4.5s from submitting).
+  if (await page.locator("#memberid, #pin").first().isVisible().catch(() => false)) {
     throw new Error("The site returned to the member login page. The session may not have been retained.");
   }
 
-  if (await waitVisible(page.locator("#teeemail, #teepassword").first(), 1000)) {
+  if (await page.locator("#teeemail, #teepassword").first().isVisible().catch(() => false)) {
     throw new Error("The site showed the visitor tee-time login instead of the member booking flow.");
   }
 
@@ -545,9 +560,10 @@ async function guardAgainstUnexpectedScreens(page, time) {
 
 async function fillBookingForm(page) {
   await setPlayerCount(page, config.players.length);
-  // The initial "Book" popup has no name-entry fields; partner names are added
-  // from the provisional booking page after the slot is reserved.
-  await fillPlayerNames(page, config.players);
+  // The initial "Book" popup has no name-entry fields (confirmed again on the
+  // 4 Dec live run: "Only found 0 partner/player fields"); partner names are
+  // added on the Edit Booking page after the slot is reserved. Scanning for
+  // fields here only cost time in the race window, so it is skipped.
 }
 
 async function setPlayerCount(page, count) {

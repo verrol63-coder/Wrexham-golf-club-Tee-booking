@@ -14,7 +14,7 @@ jobs:
   dry-run:
     runs-on: ubuntu-latest
     environment: Wrexham-golf-club-Tee-booking
-    timeout-minutes: 300
+    timeout-minutes: 15
     env:
       TZ: Europe/London
       BOOKING_URL: https://www.wrexhamgolfclub.co.uk/memberbooking/
@@ -22,15 +22,15 @@ jobs:
       PRIMARY_TEE_TIME: "08:40"
       SECONDARY_TEE_TIME: ""
       PLAYER_NAMES: "Verrol Skerritt|Richard Roberts|Dean Holmes|Eddie Buckley"
-      TARGET_DATE: ""
-      TARGET_DAYS_AHEAD: "7"
-      LOGIN_AT: "18:59"
+      TARGET_DATE: "2026-12-11"
+      FALLBACK_WINDOW_START: "07:00"
+      FALLBACK_WINDOW_END: "13:00"
       COURSE_ID: "779"
       GROUP_ID: "1"
       REQUIRE_BOOKING_WINDOW: "false"
-      WAIT_FOR_LOGIN: "true"
-      WAIT_FOR_1900: "true"
-      DRY_RUN: "false"
+      WAIT_FOR_LOGIN: "false"
+      WAIT_FOR_1900: "false"
+      DRY_RUN: "true"
       IG_MEMBER_ID: ${{ secrets.IG_MEMBER_ID }}
       IG_PIN: ${{ secrets.IG_PIN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
