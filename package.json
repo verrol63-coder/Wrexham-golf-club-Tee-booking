@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "book": "node scripts/book-tee.mjs",
-    "check": "node --check scripts/book-tee.mjs && node --check scripts/lib/matching.mjs && node --check scripts/lib/time.mjs",
+    "check": "node --check scripts/book-tee.mjs && node --check scripts/lib/matching.mjs && node --check scripts/lib/time.mjs && node --check scripts/diary-diagnostics.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
