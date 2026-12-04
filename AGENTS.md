@@ -15,6 +15,8 @@ Concretely, before reporting any fix or new automation as working:
 
 This rule overrides "do one investigation pass before editing" below when the two conflict: a forensic, verified check comes first, even if it costs more than a single pass.
 
+**Gate on every push to `main`, with no exception:** before any commit reaches `main` (directly, or by merging a PR), forensic code debugging must already have happened - not just a syntax check. That means: read the actual diff line by line against the specific failure or requirement it addresses; trace every branch the change touches (including the "it did nothing / returned early / was vacuously true" branch, which is exactly what let the PR #20 bug through unnoticed for months); confirm `npm run check` and `node --test test/*.test.mjs` pass; and, for anything that changes booking/verification logic, run the live proof in rule 1 above first. A push to `main` that skipped this is a rule violation, full stop - "it looks right" is not forensic debugging.
+
 ## Goal
 
 Keep agent work small, auditable, and cheap. Prefer one focused investigation or patch per run instead of broad repo-wide exploration.
