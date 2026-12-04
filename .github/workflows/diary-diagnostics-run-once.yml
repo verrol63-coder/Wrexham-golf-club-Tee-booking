@@ -2,6 +2,11 @@ name: Diary diagnostics (one-off)
 
 on:
   workflow_dispatch:
+    inputs:
+      edit_ids:
+        description: "Comma-separated member_teetime.php?edit= ids to also inspect"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -13,6 +18,7 @@ jobs:
     env:
       TZ: Europe/London
       LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
+      EDIT_IDS: ${{ github.event.inputs.edit_ids }}
       IG_MEMBER_ID: ${{ secrets.IG_MEMBER_ID }}
       IG_PIN: ${{ secrets.IG_PIN }}
     steps:

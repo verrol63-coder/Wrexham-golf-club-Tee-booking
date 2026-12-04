@@ -34,26 +34,26 @@ async function main() {
     }
     await dismissCookieBanner(page);
 
-    // Find the "My Golf Diary" link from the nav and follow it.
-    const diaryLink = page.getByRole("link", { name: /my golf diary/i }).first();
-    if (await waitVisible(diaryLink, 5000)) {
-      console.log("Found 'My Golf Diary' link:", await diaryLink.getAttribute("href"));
-      await Promise.all([
-        page.waitForLoadState("domcontentloaded").catch(() => {}),
-        diaryLink.click(),
-      ]);
-    } else {
-      console.log("No 'My Golf Diary' link found visible; dumping current page instead.");
-    }
+    await page.goto("https://www.wrexhamgolfclub.co.uk/diary.php", { waitUntil: "domcontentloaded", timeout: 30000 });
     await dismissCookieBanner(page);
-
     console.log("Current URL:", page.url());
     await savePageDiagnostics(page, "diary-page");
     await page.screenshot({ path: path.join(ARTIFACT_DIR, "diary-page.png"), fullPage: true });
+    const diaryText = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
+    console.log("--- DIARY BODY TEXT (first 4000 chars) ---");
+    console.log(diaryText.slice(0, 4000));
 
-    const bodyText = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
-    console.log("--- BODY TEXT (first 4000 chars) ---");
-    console.log(bodyText.slice(0, 4000));
+    for (const editId of (process.env.EDIT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+      const editUrl = `https://www.wrexhamgolfclub.co.uk/member_teetime.php?edit=${editId}`;
+      await page.goto(editUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await dismissCookieBanner(page);
+      console.log(`Current URL (edit ${editId}):`, page.url());
+      await savePageDiagnostics(page, `edit-${editId}-page`);
+      await page.screenshot({ path: path.join(ARTIFACT_DIR, `edit-${editId}-page.png`), fullPage: true });
+      const editText = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
+      console.log(`--- EDIT ${editId} BODY TEXT (first 3000 chars) ---`);
+      console.log(editText.slice(0, 3000));
+    }
   } finally {
     await browser.close();
   }
