@@ -1,8 +1,8 @@
-Dry run timestamp UTC: 2026-12-04T19:00:17Z
-Trigger SHA: 37224837c9f64746b5ab5dbcbe2a829c9e837f31
-Exit status: 1
+Dry run timestamp UTC: 2026-12-04T19:10:52Z
+Trigger SHA: 2d4df7a888d93eba98f9354d61885c76f79f614c
+Exit status: 0
 
-Result: FAILURE - dry run did not reach the booking screen. See sanitized log excerpt below.
+Result: SUCCESS - login worked and the booking screen was reached. No final booking was submitted.
 
 Sanitized log excerpt:
 
@@ -11,24 +11,25 @@ Sanitized log excerpt:
 
 Target date: 2026-12-11
 Preferred times: 08:40
+Fallback window if preferred times are gone: 07:00-13:00
 Players: Verrol Skerritt, Richard Roberts, Dean Holmes, Eddie Buckley
-DRY_RUN=false: booking will be submitted if the expected form is reached.
-[2026-12-04T18:59:00.000Z] login time reached in Europe/London: 18:59:00.
+DRY_RUN=true: final submit will not be clicked.
 Tee Time Booking Code of Conduct gate detected; accepting it.
-[2026-12-04T18:59:06.126Z] Book links on grid before release: 0.
-[2026-12-04T19:00:00.010Z] booking window time reached in Europe/London: 19:00:00.
-[2026-12-04T19:00:00.010Z] Reloading grid immediately after release.
-[2026-12-04T19:00:02.740Z] Release visible (preferred time bookable) after 1 check(s).
-[2026-12-04T19:00:02.741Z] Trying 08:40 on the live grid.
-[2026-12-04T19:00:04.752Z] Clicking Book for 08:40.
+[2026-12-04T19:10:21.986Z] Book links on grid before release: 34.
+[2026-12-04T19:10:21.987Z] Trying 08:40 on the live grid.
+08:40 has no visible "Book" link on the grid - most likely already taken.
+Preferred times unavailable; scanning for any open slot between 07:00 and 13:00.
+Fallback candidates, nearest to primary time first: 08:30, 09:50, 12:10, 12:40, 12:50, 13:00
+[2026-12-04T19:10:26.071Z] Trying 08:30 on the live grid.
+[2026-12-04T19:10:26.082Z] Clicking Book for 08:30.
+[2026-12-04T19:10:30.619Z] Attempt for fallback slot 08:30 failed (Could not find a visible numslots radio for 4 players; refusing to submit with the wrong player count.); moving on to the next fallback slot.
+[2026-12-04T19:10:31.167Z] Trying 09:50 on the live grid.
+[2026-12-04T19:10:34.156Z] Clicking Book for 09:50.
+[2026-12-04T19:10:38.643Z] Attempt for fallback slot 09:50 failed (Could not find a visible numslots radio for 4 players; refusing to submit with the wrong player count.); moving on to the next fallback slot.
+[2026-12-04T19:10:39.182Z] Trying 12:10 on the live grid.
+[2026-12-04T19:10:42.167Z] Clicking Book for 12:10.
+[2026-12-04T19:10:46.630Z] Attempt for fallback slot 12:10 failed (Could not find a visible numslots radio for 4 players; refusing to submit with the wrong player count.); moving on to the next fallback slot.
+[2026-12-04T19:10:47.187Z] Trying 12:40 on the live grid.
+[2026-12-04T19:10:50.184Z] Clicking Book for 12:40.
 Selecting 4 players via numslots radio.
-Only found 0 partner/player fields for 3 additional players. The booking page may use a custom member picker.
-[2026-12-04T19:00:07.267Z] Clicking the scoped submit button: Book teetime at 08:40.
-Unclear result for 08:40. Existing-booking notice present: false. Raw page text (first 600 chars): Course open Updated: 9th Nov 2026 Course open. Buggies and Trikes please keep to paths & Rough Updated: 4th Dec 2026 Fri 4 10ºC Sat 5 8ºC Sun 6 7ºC Home News Information Competitions My Golf Diary Logout Sorry, it appears your teetime has been booked whilst you were viewing the availble times. Please return to the tee times and try again. Back to time selection Copyright 2026 © Wrexham Golf Club. All rights reserved. Cookies Policy Cookie Settings LOADING...
-[2026-12-04T19:00:16.878Z] Result for 08:40 was unclear; retrying once before giving up on this slot.
-[2026-12-04T19:00:16.878Z] Attempt for 08:40 failed (08:40 was already submitted in this run; not booking a second slot.); moving on to the next candidate time instead of aborting the whole run.
-::error title=Booking failed::Slot 08:40 was reserved but the booking did not complete (partner entry or confirmation failed). Check the tee sheet now: slots with Anonymous partners are auto-removed after 15 minutes.
-::warning title=Last log lines before failure::Target date: 2026-12-11%0APreferred times: 08:40%0APlayers: Verrol Skerritt, Richard Roberts, Dean Holmes, Eddie Buckley%0ADRY_RUN=false: booking will be submitted if the expected form is reached.%0A[2026-12-04T18:59:00.000Z] login time reached in Europe/London: 18:59:00.%0ATee Time Booking Code of Conduct gate detected; accepting it.%0A[2026-12-04T18:59:06.126Z] Book links on grid before release: 0.%0A[2026-12-04T19:00:00.010Z] booking window time reached in Europe/London: 19:00:00.%0A[2026-12-04T19:00:00.010Z] Reloading grid immediately after release.%0A[2026-12-04T19:00:02.740Z] Release visible (preferred time bookable) after 1 check(s).%0A[2026-12-04T19:00:02.741Z] Trying 08:40 on the live grid.%0A[2026-12-04T19:00:04.752Z] Clicking Book for 08:40.%0ASelecting 4 players via numslots radio.%0AOnly found 0 partner/player fields for 3 additional players. The booking page may use a custom member picker.%0A[2026-12-04T19:00:07.267Z] Clicking the scoped submit button: Book teetime at 08:40.%0AUnclear result for 08:40. Existing-booking notice present: false. Raw page text (first 600 chars): Course open Updated: 9th Nov 2026 Course open. Buggies and Trikes please keep to paths & Rough Updated: 4th Dec 2026 Fri 4 10ºC Sat 5 8ºC Sun 6 7ºC Home News Information Competitions My Golf Diary Logout Sorry, it appears your teetime has been booked whilst you were viewing the availble times. Please return to the tee times and try again. Back to time selection Copyright 2026 © Wrexham Golf Club. All rights reserved. Cookies Policy Cookie Settings LOADING...%0A[2026-12-04T19:00:16.878Z] Result for 08:40 was unclear; retrying once before giving up on this slot.%0A[2026-12-04T19:00:16.878Z] Attempt for 08:40 failed (08:40 was already submitted in this run; not booking a second slot.); moving on to the next candidate time instead of aborting the whole run.
-Error: Slot 08:40 was reserved but the booking did not complete (partner entry or confirmation failed). Check the tee sheet now: slots with Anonymous partners are auto-removed after 15 minutes.
-    at main (file:///home/runner/work/Wrexham-golf-club-Tee-booking/Wrexham-golf-club-Tee-booking/scripts/book-tee.mjs:197:15)
-    at async file:///home/runner/work/Wrexham-golf-club-Tee-booking/Wrexham-golf-club-Tee-booking/scripts/book-tee.mjs:69:1
+Dry run reached the booking screen for 12:40. No final submit clicked.
