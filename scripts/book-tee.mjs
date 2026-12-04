@@ -930,7 +930,11 @@ async function returnToProvisionalBookingIfNeeded(page) {
 }
 
 async function finishPartnerDetailsIfPresent(page, text, players) {
-  if (!allPartnerNamesPresent(text, players)) return false;
+  // allPartnerNamesPresent alone is vacuously true for a single-ball
+  // (no-partner) booking, so the member's own name must be checked too -
+  // otherwise this would click Finish on a page that never actually shows
+  // Verrol's booking at all.
+  if (!allPartnerNamesPresent(text, players) || !playerNameLooksPresent(text, players[0])) return false;
 
   const finishLink = page.locator("a.finish, a[href*='redirectToHome=1']").filter({ hasText: /finish/i }).first();
   if (!(await waitVisible(finishLink, 1000))) {

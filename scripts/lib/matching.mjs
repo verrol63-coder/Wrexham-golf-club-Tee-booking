@@ -59,7 +59,11 @@ export function allPartnerNamesPresent(text, players) {
 }
 
 export function isPartnerDetailsComplete(text, players) {
-  const namesPresent = allPartnerNamesPresent(text, players);
+  // allPartnerNamesPresent checks players.slice(1), which is vacuously true
+  // for a single-player (no-partner) booking - so the member's own name must
+  // be checked separately, or a single-ball booking could be reported
+  // complete without Verrol's name ever actually appearing on the page.
+  const namesPresent = allPartnerNamesPresent(text, players) && playerNameLooksPresent(text, players[0]);
   if (namesPresent && /successfully\s+entered\s+the\s+details\s+of\s+all\s+your\s+playing\s+partners/i.test(text)) return true;
   return namesPresent && !/enter details|you must enter the names of your playing partners/i.test(text);
 }

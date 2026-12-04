@@ -167,3 +167,19 @@ test("allPartnerNamesPresent / isPartnerDetailsComplete require every partner, n
     false
   );
 });
+
+test("isPartnerDetailsComplete requires the member's own name too, for a single-ball booking", () => {
+  // players.slice(1) is empty for a single-ball booking, so
+  // allPartnerNamesPresent alone is vacuously true here - this is the exact
+  // gap that let a single-ball run report "complete" for a page that never
+  // actually showed Verrol's name (2026-12-09 live discrepancy).
+  const players = ["Verrol Skerritt"];
+  // No "enter details" text left (so the existing leftover-prompt check
+  // would not catch this), but Verrol's own name never appears either.
+  const nameNeverShown = "Provisionally reserved. Thank you.";
+  const actuallyComplete = "Provisionally reserved. Player 1 Verrol Skerritt";
+
+  assert.equal(allPartnerNamesPresent(nameNeverShown, players), true);
+  assert.equal(isPartnerDetailsComplete(nameNeverShown, players), false);
+  assert.equal(isPartnerDetailsComplete(actuallyComplete, players), true);
+});
