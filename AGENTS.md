@@ -2,6 +2,19 @@
 
 Use this file as the first source of truth when running Codex or other coding agents on this repository.
 
+## Golden rule - no compromise (user instruction, 2026-12-04)
+
+A verification harness and forensic code analysis MUST be in place and actually exercised BEFORE any automation task on this repository is considered done - not just reviewed by reading the code. This came directly from a real production bug: `allPartnerNamesPresent` in `scripts/lib/matching.mjs` is vacuously true for a single-player (no-partner) booking, so the single-ball completion check could report "Booking details appear complete" without the member's own name ever actually appearing on the page (fixed in PR #20). That bug sat undetected because nothing independently checked the live site against the script's own self-reported success.
+
+Concretely, before reporting any fix or new automation as working:
+
+1. Prove it against the real system, not just the log the automation produces about itself. For this repo: dispatch `book-wrexham-custom.yml` (DRY_RUN for a safe proof, DRY_RUN=false only when a real live test is genuinely needed and authorized) and/or `diary-diagnostics-run-once.yml`, then independently read the resulting grid/page data - do not trust "appears complete" or similar self-reported success text alone.
+2. Respect the site's real release rule when picking a test date: tee times release exactly 7 days in advance, at 19:00 London, and only from 19:00 - a test date beyond today+6 (or today+7 before 19:00 today) will show zero slots because it hasn't released yet, which is not a bug.
+3. Re-run `npm run check` and `node --test test/*.test.mjs` after any change.
+4. State plainly what was actually verified end-to-end versus what was only reviewed by reading the code - these are not the same thing, and conflating them is exactly how the bug above went unnoticed.
+
+This rule overrides "do one investigation pass before editing" below when the two conflict: a forensic, verified check comes first, even if it costs more than a single pass.
+
 ## Goal
 
 Keep agent work small, auditable, and cheap. Prefer one focused investigation or patch per run instead of broad repo-wide exploration.
