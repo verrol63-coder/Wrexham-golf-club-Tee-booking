@@ -1,0 +1,99 @@
+import { chromium } from "playwright";
+import fs from "node:fs/promises";
+import path from "node:path";
+
+const ARTIFACT_DIR = "artifacts";
+
+const memberId = process.env.IG_MEMBER_ID ?? process.env.IG_USERNAME ?? "";
+const pin = process.env.IG_PIN ?? process.env.IG_PASSWORD ?? "";
+const loginUrl = process.env.LOGIN_URL ?? "https://www.wrexhamgolfclub.co.uk/login.php";
+
+await main();
+
+async function main() {
+  if (!memberId || !pin) throw new Error("Missing IG_MEMBER_ID/IG_PIN secrets.");
+  await fs.mkdir(ARTIFACT_DIR, { recursive: true });
+
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ timezoneId: "Europe/London", viewport: { width: 1440, height: 1200 } });
+  const page = await context.newPage();
+
+  try {
+    await page.goto(loginUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+    await dismissCookieBanner(page);
+
+    const memberField = page.locator("#memberid");
+    const pinField = page.locator("#pin");
+    if (await waitVisible(memberField, 10000)) {
+      await memberField.fill(memberId);
+      await pinField.fill(pin);
+      await Promise.all([
+        page.waitForLoadState("domcontentloaded").catch(() => {}),
+        page.locator('input[type="submit"][value="Login"], button:has-text("Login")').first().click(),
+      ]);
+    }
+    await dismissCookieBanner(page);
+
+    // Find the "My Golf Diary" link from the nav and follow it.
+    const diaryLink = page.getByRole("link", { name: /my golf diary/i }).first();
+    if (await waitVisible(diaryLink, 5000)) {
+      console.log("Found 'My Golf Diary' link:", await diaryLink.getAttribute("href"));
+      await Promise.all([
+        page.waitForLoadState("domcontentloaded").catch(() => {}),
+        diaryLink.click(),
+      ]);
+    } else {
+      console.log("No 'My Golf Diary' link found visible; dumping current page instead.");
+    }
+    await dismissCookieBanner(page);
+
+    console.log("Current URL:", page.url());
+    await savePageDiagnostics(page, "diary-page");
+    await page.screenshot({ path: path.join(ARTIFACT_DIR, "diary-page.png"), fullPage: true });
+
+    const bodyText = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
+    console.log("--- BODY TEXT (first 4000 chars) ---");
+    console.log(bodyText.slice(0, 4000));
+  } finally {
+    await browser.close();
+  }
+}
+
+async function dismissCookieBanner(page) {
+  for (const name of [/accept/i, /agree/i, /close/i, /ok/i]) {
+    const button = page.getByRole("button", { name }).first();
+    if (await waitVisible(button, 300)) {
+      await button.click().catch(() => {});
+      return;
+    }
+  }
+}
+
+async function waitVisible(locator, timeoutMs = 1000) {
+  return locator.waitFor({ state: "visible", timeout: timeoutMs }).then(() => true).catch(() => false);
+}
+
+async function savePageDiagnostics(page, label) {
+  const diagnostics = await page.evaluate(() => ({
+    url: window.location.href,
+    title: document.title,
+    bodyText: document.body?.innerText?.slice(0, 8000) || "",
+    controls: Array.from(document.querySelectorAll("button, input, a"))
+      .filter((element) => {
+        const style = window.getComputedStyle(element);
+        return style && style.display !== "none" && style.visibility !== "hidden";
+      })
+      .slice(0, 300)
+      .map((element) => ({
+        tag: element.tagName.toLowerCase(),
+        type: element.getAttribute("type") || "",
+        text: element.innerText || element.getAttribute("value") || element.getAttribute("aria-label") || element.getAttribute("title") || "",
+        href: element.getAttribute("href") || "",
+        name: element.getAttribute("name") || "",
+        id: element.getAttribute("id") || "",
+        className: element.getAttribute("class") || "",
+        onclick: element.getAttribute("onclick") || "",
+      })),
+  }));
+  await fs.writeFile(path.join(ARTIFACT_DIR, `${label}.json`), JSON.stringify(diagnostics, null, 2), "utf8");
+}
