@@ -43,6 +43,16 @@ async function main() {
     console.log("--- DIARY BODY TEXT (first 4000 chars) ---");
     console.log(diaryText.slice(0, 4000));
 
+    for (const gridDate of (process.env.GRID_DATES ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+      const gridUrl = `https://www.wrexhamgolfclub.co.uk/memberbooking/?date=${gridDate}&course=779&group=1`;
+      await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await dismissCookieBanner(page);
+      console.log(`Current URL (grid ${gridDate}):`, page.url());
+      const label = `grid-${gridDate.replace(/[^0-9]/g, "")}`;
+      await savePageDiagnostics(page, label);
+      await page.screenshot({ path: path.join(ARTIFACT_DIR, `${label}.png`), fullPage: true });
+    }
+
     for (const editId of (process.env.EDIT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
       const editUrl = `https://www.wrexhamgolfclub.co.uk/member_teetime.php?edit=${editId}`;
       await page.goto(editUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
