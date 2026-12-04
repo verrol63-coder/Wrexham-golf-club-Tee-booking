@@ -1,5 +1,5 @@
-Dry run timestamp UTC: 2026-12-04T19:10:52Z
-Trigger SHA: 2d4df7a888d93eba98f9354d61885c76f79f614c
+Dry run timestamp UTC: 2026-12-04T19:18:16Z
+Trigger SHA: 114b3d1eb3dbb7127d0cbb7bd16f1c0c8c6b6d5f
 Exit status: 0
 
 Result: SUCCESS - login worked and the booking screen was reached. No final booking was submitted.
@@ -15,21 +15,18 @@ Fallback window if preferred times are gone: 07:00-13:00
 Players: Verrol Skerritt, Richard Roberts, Dean Holmes, Eddie Buckley
 DRY_RUN=true: final submit will not be clicked.
 Tee Time Booking Code of Conduct gate detected; accepting it.
-[2026-12-04T19:10:21.986Z] Book links on grid before release: 34.
-[2026-12-04T19:10:21.987Z] Trying 08:40 on the live grid.
+[2026-12-04T19:17:54.661Z] Book links on grid before release: 33.
+[2026-12-04T19:17:54.662Z] Trying 08:40 on the live grid.
 08:40 has no visible "Book" link on the grid - most likely already taken.
 Preferred times unavailable; scanning for any open slot between 07:00 and 13:00.
-Fallback candidates, nearest to primary time first: 08:30, 09:50, 12:10, 12:40, 12:50, 13:00
-[2026-12-04T19:10:26.071Z] Trying 08:30 on the live grid.
-[2026-12-04T19:10:26.082Z] Clicking Book for 08:30.
-[2026-12-04T19:10:30.619Z] Attempt for fallback slot 08:30 failed (Could not find a visible numslots radio for 4 players; refusing to submit with the wrong player count.); moving on to the next fallback slot.
-[2026-12-04T19:10:31.167Z] Trying 09:50 on the live grid.
-[2026-12-04T19:10:34.156Z] Clicking Book for 09:50.
-[2026-12-04T19:10:38.643Z] Attempt for fallback slot 09:50 failed (Could not find a visible numslots radio for 4 players; refusing to submit with the wrong player count.); moving on to the next fallback slot.
-[2026-12-04T19:10:39.182Z] Trying 12:10 on the live grid.
-[2026-12-04T19:10:42.167Z] Clicking Book for 12:10.
-[2026-12-04T19:10:46.630Z] Attempt for fallback slot 12:10 failed (Could not find a visible numslots radio for 4 players; refusing to submit with the wrong player count.); moving on to the next fallback slot.
-[2026-12-04T19:10:47.187Z] Trying 12:40 on the live grid.
-[2026-12-04T19:10:50.184Z] Clicking Book for 12:40.
+Fallback candidates, nearest to primary time first: 08:30, 09:50, 12:40, 12:50, 13:00
+[2026-12-04T19:17:58.478Z] Trying 08:30 on the live grid.
+[2026-12-04T19:17:58.489Z] Clicking Book for 08:30.
+[2026-12-04T19:18:02.824Z] Attempt for fallback slot 08:30 failed (Could not find a visible numslots radio for 4 players; refusing to submit with the wrong player count.); moving on to the next fallback slot.
+[2026-12-04T19:18:03.352Z] Trying 09:50 on the live grid.
+[2026-12-04T19:18:06.394Z] Clicking Book for 09:50.
+[2026-12-04T19:18:10.693Z] Attempt for fallback slot 09:50 failed (Could not find a visible numslots radio for 4 players; refusing to submit with the wrong player count.); moving on to the next fallback slot.
+[2026-12-04T19:18:11.267Z] Trying 12:40 on the live grid.
+[2026-12-04T19:18:14.357Z] Clicking Book for 12:40.
 Selecting 4 players via numslots radio.
 Dry run reached the booking screen for 12:40. No final submit clicked.
