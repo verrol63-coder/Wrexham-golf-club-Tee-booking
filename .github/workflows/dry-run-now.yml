@@ -21,7 +21,7 @@ jobs:
       LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
       PRIMARY_TEE_TIME: "08:40"
       SECONDARY_TEE_TIME: ""
-      PLAYER_NAMES: "Verrol Skerritt"
+      PLAYER_NAMES: "Verrol Skerritt|Richard Roberts|Dean Holmes|Eddie Buckley"
       TARGET_DATE: ""
       TARGET_DAYS_AHEAD: "7"
       LOGIN_AT: "18:59"
@@ -30,7 +30,7 @@ jobs:
       REQUIRE_BOOKING_WINDOW: "false"
       WAIT_FOR_LOGIN: "true"
       WAIT_FOR_1900: "true"
-      DRY_RUN: "true"
+      DRY_RUN: "false"
       IG_MEMBER_ID: ${{ secrets.IG_MEMBER_ID }}
       IG_PIN: ${{ secrets.IG_PIN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -72,7 +72,9 @@ jobs:
             echo "Trigger SHA: $GITHUB_SHA"
             echo "Exit status: $status"
             echo
-            if grep -q "Dry run reached the booking screen" artifacts/run.log; then
+            if grep -q "Booking details appear complete\|Booking appears confirmed" artifacts/run.log; then
+              echo "Result: SUCCESS - REAL BOOKING CONFIRMED. Check the tee sheet."
+            elif grep -q "Dry run reached the booking screen" artifacts/run.log; then
               echo "Result: SUCCESS - login worked and the booking screen was reached. No final booking was submitted."
             elif grep -q "Missing IG_MEMBER_ID secret" artifacts/run.log; then
               echo "Result: FAILURE - IG_MEMBER_ID is still missing or unavailable to this environment."
