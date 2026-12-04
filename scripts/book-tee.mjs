@@ -51,6 +51,8 @@ const config = {
   bookingEditId: env("BOOKING_EDIT_ID", ""),
 };
 
+let submittedSlot = "";
+
 const candidateTimes = [config.primaryTime, config.secondaryTime].filter(Boolean);
 
 // Keep the last log lines so a failure can be published as a GitHub
@@ -60,7 +62,7 @@ const recentLog = [];
 const originalLog = console.log.bind(console);
 console.log = (...args) => {
   recentLog.push(args.map(String).join(" "));
-  if (recentLog.length > 40) recentLog.shift();
+  if (recentLog.length > 80) recentLog.shift();
   originalLog(...args);
 };
 
@@ -182,59 +184,90 @@ async function main() {
     // the whole fallback window even when a real, bookable slot was still
     // sitting there unclaimed. That is the most likely cause of recent
     // failures and is now fixed: a failure on one slot just moves on.
-    for (const time of candidateTimes) {
-      try {
-        const result = await attemptTimeWithRetry(page, gridUrl, time, { freshGrid: !pageIsOnGrid });
-        if (result === "booked" || result === "dry-run") {
-          return;
-        }
-        pageIsOnGrid = result === "unavailable";
-      } catch (error) {
-        console.log(
-          `[${ts()}] Attempt for ${time} failed (${error.message}); moving on to the next candidate time instead of aborting the whole run.`
+    // Keep trying until booked or RETRY_UNTIL (default 19:05 London) passes.
+    // Previously the run tried each time once after 19:00 and gave up, so a
+    // single unlucky moment (sheet mid-update, slow page) lost the booking even
+    // though the slot was still free (Thu 3 Dec: failed 19:00:39, slot still
+    // free the next day). Only manual runs without the 19:00 wait try once.
+    const retryUntil = parseClock(env("RETRY_UNTIL", "19:05")).minutes;
+    let pass = 0;
+    while (true) {
+      pass += 1;
+      if (submittedSlot) {
+        throw new Error(
+          `Slot ${submittedSlot} was reserved but the booking did not complete (partner entry or confirmation failed). ` +
+            "Check the tee sheet now: slots with Anonymous partners are auto-removed after 15 minutes."
         );
-        await saveFailureArtifacts(page, error).catch(() => {});
-        pageIsOnGrid = false;
       }
-    }
+      if (pass > 1) {
+        console.log(`[${ts()}] Nothing booked yet - pass ${pass}, reloading grid and trying again.`);
+        await sleep(1000);
+        await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+        await dismissCookieBanner(page);
+        if (await acceptCodeOfConductIfPresent(page)) {
+          await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+          await dismissCookieBanner(page);
+        }
+        pageIsOnGrid = true;
+      }
+      for (const time of candidateTimes) {
+        try {
+          const result = await attemptTimeWithRetry(page, gridUrl, time, { freshGrid: !pageIsOnGrid });
+          if (result === "booked" || result === "dry-run") {
+            return;
+          }
+          pageIsOnGrid = result === "unavailable";
+        } catch (error) {
+          console.log(
+            `[${ts()}] Attempt for ${time} failed (${error.message}); moving on to the next candidate time instead of aborting the whole run.`
+          );
+          await saveFailureArtifacts(page, error).catch(() => {});
+          pageIsOnGrid = false;
+        }
+      }
 
-    // Preferred times can vanish before we even reach the grid if the job's
-    // scheduled start was delayed (GitHub's cron trigger is not guaranteed to
-    // fire on time - see workflow comment). Rather than give up outright, scan
-    // the live grid for any other open slot inside a wider acceptable window
-    // and try the nearest one to the primary time first.
-    if (config.fallbackWindowStart && config.fallbackWindowEnd) {
-      console.log(
-        `Preferred times unavailable; scanning for any open slot between ${config.fallbackWindowStart} and ${config.fallbackWindowEnd}.`
-      );
-      await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
-      await dismissCookieBanner(page);
-      pageIsOnGrid = true;
+      // Preferred times can vanish before we even reach the grid if the job's
+      // scheduled start was delayed (GitHub's cron trigger is not guaranteed to
+      // fire on time - see workflow comment). Rather than give up outright, scan
+      // the live grid for any other open slot inside a wider acceptable window
+      // and try the nearest one to the primary time first.
+      if (config.fallbackWindowStart && config.fallbackWindowEnd) {
+        console.log(
+          `Preferred times unavailable; scanning for any open slot between ${config.fallbackWindowStart} and ${config.fallbackWindowEnd}.`
+        );
+        await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+        await dismissCookieBanner(page);
+        pageIsOnGrid = true;
 
-      const fallbackTimes = (
-        await discoverAvailableTimes(page, config.fallbackWindowStart, config.fallbackWindowEnd)
-      ).filter((time) => !candidateTimes.includes(time));
+        const fallbackTimes = (
+          await discoverAvailableTimes(page, config.fallbackWindowStart, config.fallbackWindowEnd)
+        ).filter((time) => !candidateTimes.includes(time));
 
-      if (fallbackTimes.length === 0) {
-        console.log("No fallback slots found in range either.");
-      } else {
-        console.log(`Fallback candidates, nearest to primary time first: ${fallbackTimes.join(", ")}`);
-        for (const time of fallbackTimes) {
-          try {
-            const result = await attemptTimeWithRetry(page, gridUrl, time, { freshGrid: !pageIsOnGrid });
-            if (result === "booked" || result === "dry-run") {
-              return;
+        if (fallbackTimes.length === 0) {
+          console.log("No fallback slots found in range either.");
+        } else {
+          console.log(`Fallback candidates, nearest to primary time first: ${fallbackTimes.join(", ")}`);
+          for (const time of fallbackTimes) {
+            try {
+              const result = await attemptTimeWithRetry(page, gridUrl, time, { freshGrid: !pageIsOnGrid });
+              if (result === "booked" || result === "dry-run") {
+                return;
+              }
+              pageIsOnGrid = result === "unavailable";
+            } catch (error) {
+              console.log(
+                `[${ts()}] Attempt for fallback slot ${time} failed (${error.message}); moving on to the next fallback slot.`
+              );
+              await saveFailureArtifacts(page, error).catch(() => {});
+              pageIsOnGrid = false;
             }
-            pageIsOnGrid = result === "unavailable";
-          } catch (error) {
-            console.log(
-              `[${ts()}] Attempt for fallback slot ${time} failed (${error.message}); moving on to the next fallback slot.`
-            );
-            await saveFailureArtifacts(page, error).catch(() => {});
-            pageIsOnGrid = false;
           }
         }
       }
+
+
+      const nowParts = londonNow();
+      if (!config.waitFor1900 || nowParts.hour * 60 + nowParts.minute >= retryUntil) break;
     }
 
     throw new Error(
@@ -286,6 +319,9 @@ async function loginAsMember(page) {
 }
 
 async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
+  if (submittedSlot) {
+    throw new Error(`${submittedSlot} was already submitted in this run; not booking a second slot.`);
+  }
   console.log(`[${ts()}] Trying ${time} on the live grid.`);
 
   if (freshGrid) {
@@ -356,6 +392,9 @@ async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
 
   console.log(`[${ts()}] Clicking the scoped submit button: Book teetime at ${time}.`);
   await submitButton.click();
+  // From here a slot may be reserved in Verrol's name. Never book another one
+  // in this run, even if partner entry below fails.
+  submittedSlot = time;
   await page.waitForLoadState("domcontentloaded").catch(() => {});
   await saveScreenshot(page, `submitted-${time.replace(":", "")}.png`);
 
