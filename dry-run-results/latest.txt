@@ -1,29 +1,21 @@
-Dry run timestamp UTC: 2026-11-08T20:02:35Z
-Trigger SHA: 990d380397fc912c45a170116e458b8e5fc5ed43
-Exit status: 1
+Dry run timestamp UTC: 2026-12-04T14:44:06Z
+Trigger SHA: 1f03b12cb3fb1fe804acc5c6552fcd9b67c6a25c
+Exit status: 0
 
-Result: FAILURE - dry run did not reach the booking screen. See sanitized log excerpt below.
+Result: SUCCESS - login worked and the booking screen was reached. No final booking was submitted.
 
 Sanitized log excerpt:
 
 > [email-redacted] book
 > node scripts/book-tee.mjs
 
-Target date: 2026-11-15
-Preferred times: 17:40, 17:50
-Players: Verrol Skerritt, Richard Roberts, Dean Holmes, Eddie Buckley
+Target date: 2026-12-10
+Preferred times: 08:40
+Players: Verrol Skerritt
 DRY_RUN=true: final submit will not be clicked.
 Tee Time Booking Code of Conduct gate detected; accepting it.
-[2026-11-08T20:02:34.651Z] Trying 17:40 on the live grid.
-17:40 has no visible "Book" link on the grid - most likely already taken.
-[2026-11-08T20:02:34.679Z] Trying 17:50 on the live grid.
-17:50 has no visible "Book" link on the grid - most likely already taken.
-node:internal/modules/run_main:107
-    triggerUncaughtException(
-    ^
-
-Error: No bookable tee time found. Preferred: 17:40, 17:50.
-    at main (file:///home/runner/work/Wrexham-golf-club-Tee-booking/Wrexham-golf-club-Tee-booking/scripts/book-tee.mjs:194:11)
-    at async file:///home/runner/work/Wrexham-golf-club-Tee-booking/Wrexham-golf-club-Tee-booking/scripts/book-tee.mjs:34:1
-
-Node.js v24.22.2
+[2026-12-04T14:44:03.238Z] Book links on grid before release: 39.
+[2026-12-04T14:44:03.238Z] Trying 08:40 on the live grid.
+[2026-12-04T14:44:05.244Z] Clicking Book for 08:40.
+Selecting 1 players via numslots radio.
+Dry run reached the booking screen for 08:40. No final submit clicked.
