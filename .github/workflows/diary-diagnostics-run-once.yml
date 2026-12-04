@@ -1,0 +1,48 @@
+name: Diary diagnostics (one-off)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/London
+      LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
+      IG_MEMBER_ID: ${{ secrets.IG_MEMBER_ID }}
+      IG_PIN: ${{ secrets.IG_PIN }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        shell: bash
+        run: npm ci
+
+      - name: Install Chromium
+        shell: bash
+        run: npx playwright install --with-deps chromium
+
+      - name: Run diary diagnostics
+        shell: bash
+        run: node scripts/diary-diagnostics.mjs
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diary-diagnostics
+          path: artifacts/
+          if-no-files-found: ignore
