@@ -7,6 +7,10 @@ on:
         description: "Comma-separated member_teetime.php?edit= ids to also inspect"
         required: false
         type: string
+      grid_dates:
+        description: "Comma-separated dd-mm-yyyy dates to dump the booking grid for"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -19,6 +23,7 @@ jobs:
       TZ: Europe/London
       LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
       EDIT_IDS: ${{ github.event.inputs.edit_ids }}
+      GRID_DATES: ${{ github.event.inputs.grid_dates }}
       IG_MEMBER_ID: ${{ secrets.IG_MEMBER_ID }}
       IG_PIN: ${{ secrets.IG_PIN }}
     steps:
