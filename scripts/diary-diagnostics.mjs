@@ -34,8 +34,7 @@ async function main() {
     }
     await dismissCookieBanner(page);
 
-    await page.goto("https://www.wrexhamgolfclub.co.uk/diary.php", { waitUntil: "domcontentloaded", timeout: 30000 });
-    await dismissCookieBanner(page);
+    await gotoWithConsent(page, "https://www.wrexhamgolfclub.co.uk/diary.php");
     console.log("Current URL:", page.url());
     await savePageDiagnostics(page, "diary-page");
     await page.screenshot({ path: path.join(ARTIFACT_DIR, "diary-page.png"), fullPage: true });
@@ -45,8 +44,7 @@ async function main() {
 
     for (const gridDate of (process.env.GRID_DATES ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
       const gridUrl = `https://www.wrexhamgolfclub.co.uk/memberbooking/?date=${gridDate}&course=779&group=1`;
-      await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
-      await dismissCookieBanner(page);
+      await gotoWithConsent(page, gridUrl);
       console.log(`Current URL (grid ${gridDate}):`, page.url());
       const label = `grid-${gridDate.replace(/[^0-9]/g, "")}`;
       await savePageDiagnostics(page, label);
@@ -55,8 +53,7 @@ async function main() {
 
     for (const editId of (process.env.EDIT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
       const editUrl = `https://www.wrexhamgolfclub.co.uk/member_teetime.php?edit=${editId}`;
-      await page.goto(editUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
-      await dismissCookieBanner(page);
+      await gotoWithConsent(page, editUrl);
       console.log(`Current URL (edit ${editId}):`, page.url());
       await savePageDiagnostics(page, `edit-${editId}-page`);
       await page.screenshot({ path: path.join(ARTIFACT_DIR, `edit-${editId}-page.png`), fullPage: true });
@@ -66,6 +63,20 @@ async function main() {
     }
   } finally {
     await browser.close();
+  }
+}
+
+async function gotoWithConsent(page, url) {
+  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
+  await dismissCookieBanner(page);
+  const acceptLink = page.getByRole("link", { name: "I accept this code of conduct" });
+  if (await waitVisible(acceptLink, 1000)) {
+    await Promise.all([
+      page.waitForLoadState("domcontentloaded").catch(() => {}),
+      acceptLink.click(),
+    ]);
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+    await dismissCookieBanner(page);
   }
 }
 
