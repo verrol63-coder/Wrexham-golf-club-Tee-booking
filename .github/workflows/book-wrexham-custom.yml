@@ -26,6 +26,14 @@ on:
         description: "Optional fallback tee time, HH:MM. Leave blank for none."
         required: false
         type: string
+      fallback_window_start:
+        description: "Optional: if primary/secondary are taken, book ANY open slot from this time onward, HH:MM. Leave blank to disable."
+        required: false
+        type: string
+      fallback_window_end:
+        description: "End of the fallback window above, HH:MM. Required if fallback_window_start is set."
+        required: false
+        type: string
       player_names:
         description: "Names separated by comma, semicolon, newline, or |. First player is the member."
         required: true
@@ -100,6 +108,8 @@ jobs:
       LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
       PRIMARY_TEE_TIME: ${{ github.event.inputs.primary_time }}
       SECONDARY_TEE_TIME: ${{ github.event.inputs.secondary_time }}
+      FALLBACK_WINDOW_START: ${{ github.event.inputs.fallback_window_start }}
+      FALLBACK_WINDOW_END: ${{ github.event.inputs.fallback_window_end }}
       PLAYER_NAMES: ${{ github.event.inputs.player_names }}
       COURSE_ID: ${{ github.event.inputs.course_id }}
       GROUP_ID: ${{ github.event.inputs.group_id }}
@@ -133,6 +143,7 @@ jobs:
           echo "Target date: ${TARGET_DATE:-days-ahead:$TARGET_DAYS_AHEAD}"
           echo "Booking window days: $BOOKING_WEEKDAYS"
           echo "Preferred times: $PRIMARY_TEE_TIME ${SECONDARY_TEE_TIME:+then $SECONDARY_TEE_TIME}"
+          echo "Fallback window: ${FALLBACK_WINDOW_START:-none}${FALLBACK_WINDOW_START:+-$FALLBACK_WINDOW_END}"
           echo "Players: $PLAYER_NAMES"
           echo "Dry run: $DRY_RUN"
           echo "Require booking window: $REQUIRE_BOOKING_WINDOW"
