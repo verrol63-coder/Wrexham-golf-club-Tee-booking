@@ -162,10 +162,16 @@ async function main() {
       // Re-load the grid fresh right after release, since slots may only render as
       // live, clickable links once the booking window actually opens.
       console.log(`[${ts()}] Reloading grid immediately after release.`);
-      await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+      // "commit" (response headers received) instead of "domcontentloaded" (full
+      // page parsed): on the real 6 Dec 2026 run this single reload took 4.2s of
+      // domcontentloaded wait before we could even check for the slot, and lost
+      // 08:40 to another member's submit by about a second. waitVisible() below
+      // already does its own element-level wait/retry, so it does not need the
+      // page to be fully parsed first - only for navigation to have started.
+      await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 }).catch(() => {});
       await dismissCookieBanner(page);
       if (await acceptCodeOfConductIfPresent(page)) {
-        await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+        await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 }).catch(() => {});
         await dismissCookieBanner(page);
       }
       // The site does not always show the new "Book" links at exactly 19:00:00
@@ -1036,10 +1042,11 @@ async function waitForRelease(page, gridUrl, linksBeforeRelease) {
     // Fast for the first 30s after 19:00 (slots usually open within seconds),
     // then ease off so the club's server isn't hammered for the full 3 minutes.
     await sleep(Date.now() - start < 30000 ? 200 : 1500);
-    await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+    // Same "commit" reasoning as the initial post-release reload above.
+    await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 }).catch(() => {});
     await dismissCookieBanner(page);
     if (await acceptCodeOfConductIfPresent(page)) {
-      await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+      await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 }).catch(() => {});
       await dismissCookieBanner(page);
     }
   }
