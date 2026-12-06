@@ -215,11 +215,18 @@ async function main() {
       }
       if (pass > 1) {
         console.log(`[${ts()}] Nothing booked yet - pass ${pass}, reloading grid and trying again.`);
-        await sleep(1000);
-        await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+        // Shortened from 1000ms: this fires inside the 19:00-19:05 contested
+        // window, with no pending navigation to settle (the prior attempt
+        // already finished or failed outright) - 150ms is enough breathing
+        // room without burning most of a second every retry pass.
+        await sleep(150);
+        // "commit" instead of "domcontentloaded" - same reasoning as the
+        // initial post-release reload: this reload also happens squarely in
+        // the window other members are racing for the same slot.
+        await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 }).catch(() => {});
         await dismissCookieBanner(page);
         if (await acceptCodeOfConductIfPresent(page)) {
-          await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+          await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 }).catch(() => {});
           await dismissCookieBanner(page);
         }
         pageIsOnGrid = true;
@@ -354,11 +361,13 @@ async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
     // Only re-navigate when the page isn't already known to be on the grid -
     // every extra navigation costs real time in the seconds right after
     // release, exactly when other members' sessions are racing for the slot.
-    await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+    // "commit" instead of "domcontentloaded": waitVisible() calls below and
+    // in the caller already do their own element-level wait.
+    await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 });
     await dismissCookieBanner(page);
 
     if (await acceptCodeOfConductIfPresent(page)) {
-      await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+      await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 }).catch(() => {});
       await dismissCookieBanner(page);
     }
   }
@@ -437,7 +446,10 @@ async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
     // costing ~10s and blocking the backup time).
     console.log(`[${ts()}] ${time} was taken by someone else just before our submit; moving on.`);
     submittedSlot = "";
-    await page.goto(gridUrl, { waitUntil: "domcontentloaded", timeout: 30000 }).catch(() => {});
+    // "commit": this is the exact reload that cost real time right after the
+    // 6 Dec 2026 "taken by someone else" result, moving on to the next
+    // candidate time - still squarely in the contested window.
+    await page.goto(gridUrl, { waitUntil: "commit", timeout: 30000 }).catch(() => {});
     await dismissCookieBanner(page);
     return "unavailable";
   }
