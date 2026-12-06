@@ -52,6 +52,12 @@ const config = {
 };
 
 let submittedSlot = "";
+// A GDPR cookie choice is stored in a cookie for the rest of this browser
+// session, so once dismissed it structurally cannot reappear - unlike the
+// Code of Conduct gate, which genuinely does reappear on later navigations.
+// Skipping the repeat check saves up to ~1.2s (4 button patterns x 300ms) on
+// every single reload, including the one right after the 19:00 release.
+let cookieBannerHandled = false;
 const TAKEN_WHILE_VIEWING = /booked whilst you were viewing|return to the tee times and try again/i;
 
 const candidateTimes = [config.primaryTime, config.secondaryTime].filter(Boolean);
@@ -1005,13 +1011,19 @@ async function acceptCodeOfConductIfPresent(page) {
 }
 
 async function dismissCookieBanner(page) {
+  if (cookieBannerHandled) return;
   for (const name of [/accept/i, /agree/i, /close/i, /ok/i]) {
     const button = page.getByRole("button", { name }).first();
     if (await waitVisible(button, 300)) {
       await button.click().catch(() => {});
+      cookieBannerHandled = true;
       return;
     }
   }
+  // Also stop checking if it was simply never shown (cookie already set from
+  // a prior visit) - no point re-checking every subsequent reload for a
+  // banner that was never going to appear this run either.
+  cookieBannerHandled = true;
 }
 
 // Reload the grid until the 19:00 release is actually visible: the primary or
