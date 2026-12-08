@@ -622,7 +622,19 @@ async function setPlayerCount(page, count) {
     throw new Error(`Could not find a visible numslots radio for ${count} players; refusing to submit with the wrong player count.`);
   }
   console.log(`Selecting ${count} players via numslots radio.`);
-  await radio.check();
+  // The radio input is visually covered by its own <label> (a styled
+  // toggle-button wrapper), which blocks Playwright's click target on the
+  // raw input and previously stalled for the full 30s default action
+  // timeout before giving up (8 Dec 2026 real run: lost the 08:40 slot to
+  // this exact hang on the single-player radio, not to real contention).
+  // Click the enclosing label instead - what a real user's pointer actually
+  // lands on - and fall back to the original approach if no label wraps it.
+  const label = page.locator(`label:has(input[name="numslots"][value="${count}"])`).first();
+  if (await waitVisible(label, 500)) {
+    await label.click();
+  } else {
+    await radio.check();
+  }
   if (!(await radio.isChecked().catch(() => false))) {
     throw new Error(`Clicked the numslots radio for ${count} players, but it did not end up checked; refusing to submit with the wrong player count.`);
   }
