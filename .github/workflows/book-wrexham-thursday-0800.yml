@@ -168,13 +168,16 @@ jobs:
         if: steps.go.outputs.run == 'true'
         shell: bash
         run: |
-          # Winter rule: up to and including 31 March 2027 books 08:40.
-          # From 1 April 2027 it goes back to 08:00 automatically.
+          # Winter rule: up to and including 31 March 2027 books 08:40 as a
+          # four-ball (user instruction, 2026-12-08: override the single
+          # booking with a four-ball until 31 March 2027). From 1 April 2027
+          # it goes back to 08:00 and the single player automatically.
           target="${TARGET_DATE:-$(date -d '+7 days' +%Y-%m-%d)}"
           if [[ "$target" < "2027-04-01" ]]; then
             export PRIMARY_TEE_TIME="08:40"
+            export PLAYER_NAMES="Verrol Skerritt, Richard Roberts, Dean Holmes, Eddie Buckley"
           fi
-          echo "Target date $target - tee time $PRIMARY_TEE_TIME"
+          echo "Target date $target - tee time $PRIMARY_TEE_TIME - players $PLAYER_NAMES"
           npm run book
 
       # Marked only once the booking actually succeeds (default step condition
