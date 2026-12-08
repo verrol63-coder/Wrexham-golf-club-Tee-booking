@@ -622,19 +622,22 @@ async function setPlayerCount(page, count) {
     throw new Error(`Could not find a visible numslots radio for ${count} players; refusing to submit with the wrong player count.`);
   }
   console.log(`Selecting ${count} players via numslots radio.`);
-  // The radio input is visually covered by its own <label> (a styled
-  // toggle-button wrapper), which blocks Playwright's click target on the
-  // raw input and previously stalled for the full 30s default action
-  // timeout before giving up (8 Dec 2026 real run: lost the 08:40 slot to
-  // this exact hang on the single-player radio, not to real contention).
-  // Click the enclosing label instead - what a real user's pointer actually
-  // lands on - and fall back to the original approach if no label wraps it.
-  const label = page.locator(`label:has(input[name="numslots"][value="${count}"])`).first();
-  if (await waitVisible(label, 500)) {
-    await label.click();
-  } else {
-    await radio.check();
-  }
+  // KNOWN OPEN ISSUE (8 Dec 2026): this hung for the full 30s default action
+  // timeout on a real run ("<label class='btn '>...</label> intercepts
+  // pointer events"), losing the 08:40 slot to the stall, not to real
+  // contention. A same-session fix (click the enclosing label instead of
+  // the raw input) was tried and DISPROVEN by a live re-test - it hit the
+  // identical hang. The real cause is still unconfirmed: the grid appears to
+  // render every open slot's own numslots radios at once (not just the
+  // clicked one), which :visible alone may not disambiguate for value=1
+  // (nearly every open slot qualifies) even though it reliably has for
+  // value=4 (only a fully empty slot does) - but this has not been proven
+  // with DOM evidence. Do not re-attempt a fix without first capturing the
+  // overlapping element's real identity/position at the moment of failure.
+  // Low near-term priority: every real booking is a four-ball until 31
+  // March 2027 per the current PLAYER_NAMES override, so count=1 is not
+  // exercised in production until then.
+  await radio.check();
   if (!(await radio.isChecked().catch(() => false))) {
     throw new Error(`Clicked the numslots radio for ${count} players, but it did not end up checked; refusing to submit with the wrong player count.`);
   }
