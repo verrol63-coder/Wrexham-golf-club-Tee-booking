@@ -539,23 +539,20 @@ async function discoverAvailableTimes(page, minTime, maxTime) {
 }
 
 async function findBookingSubmitButton(page, time, timeoutMs) {
+  // KNOWN DISPROVEN ATTEMPT (13 Dec 2026): a .filter({ hasText }) fast path
+  // was tried here on the theory that scanning every candidate's text and
+  // attributes one Node<->browser round trip at a time was the dominant
+  // cost of the gap between clicking "Book" and the player-count radio
+  // being selectable. A direct, same-conditions A/B dispatch disproved it:
+  // the original manual scan below found the button in 1.4s; the filter
+  // version took 3.9s on a comparable slot. Reverted - do not re-add a
+  // filter-based fast path without a controlled live comparison proving it
+  // first, exactly like this one.
   const deadline = Date.now() + timeoutMs;
   const label = new RegExp(`book\\s+tee\\s*time\\s+at\\s+${escapeRegex(time)}`, "i");
-  const selector = "button, input[type='submit'], input[type='button'], a.btn, a.button";
-  // Fast path: let Playwright match the text in-browser in one round trip,
-  // instead of fetching every matching element's text and three attributes
-  // one Node<->browser round trip at a time (confirmed from the real 13 Dec
-  // 2026 run: this step alone took ~3s on a busy grid page with hundreds of
-  // candidates). The real site's own button text always carries this label
-  // (confirmed repeatedly from live diagnostics), so this covers the normal
-  // case; the slower manual scan below still runs as a fallback for the rare
-  // case where the label lives only in an attribute, not the text content.
-  const fastCandidate = page.locator(selector).filter({ hasText: label }).first();
 
   while (Date.now() < deadline) {
-    if (await waitVisible(fastCandidate, 2000)) return fastCandidate;
-
-    const candidates = await page.locator(selector).all();
+    const candidates = await page.locator("button, input[type='submit'], input[type='button'], a.btn, a.button").all();
     for (const candidate of candidates) {
       if (!label.test(await controlText(candidate))) continue;
       if (await waitVisible(candidate, 500)) return candidate;
