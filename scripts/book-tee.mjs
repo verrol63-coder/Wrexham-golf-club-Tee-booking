@@ -582,7 +582,7 @@ async function findBookingSubmitButton(page, time, timeoutMs) {
 
   while (Date.now() < deadline) {
     const candidates = await page
-      .locator("button, input[type='submit'], input[type='button'], a.btn:not(.inlineBooking), a.button:not(.inlineBooking)")
+      .locator("button, input[type='submit'], input[type='button'], a.btn, a.button") // AB-CONTROL: old unnarrowed selector
       .all();
     for (const candidate of candidates) {
       if (!label.test(await controlText(candidate))) continue;
