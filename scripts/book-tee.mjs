@@ -394,12 +394,20 @@ async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
     return "unavailable";
   }
 
+  // Millisecond stage timing for the click-to-submit gap: this is the window
+  // other members' sessions are racing us for the same slot in, so every
+  // stage is measured on every real attempt (not just during investigation)
+  // to keep this diagnosable from the ordinary run log.
+  const gapStart = Date.now();
   console.log(`[${ts()}] Clicking Book for ${time}.`);
   await bookLink.click();
+  const tBookClicked = Date.now();
 
   // The site expands that row inline (rather than navigating to a new page), so
   // wait for the matching submit button to render before doing anything else.
   const submitButton = await findBookingSubmitButton(page, time, 20000);
+  const tButtonFound = Date.now();
+  console.log(`[stage] Book click->submit button found: ${tButtonFound - tBookClicked}ms.`);
   if (!submitButton) {
     await savePageDiagnostics(page, `no-inline-form-${time.replace(":", "")}`).catch(() => {});
     await saveScreenshot(page, `no-inline-form-${time.replace(":", "")}.png`).catch(() => {});
@@ -407,8 +415,12 @@ async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
   }
 
   await fillBookingForm(page);
+  const tPlayersSet = Date.now();
+  console.log(`[stage] Submit button found->player count selected: ${tPlayersSet - tButtonFound}ms.`);
 
   const afterFillText = await confirmationCheckText(page);
+  const tSafetyChecked = Date.now();
+  console.log(`[stage] Player count selected->pre-submit safety check done: ${tSafetyChecked - tPlayersSet}ms.`);
   if (isConfirmationText(afterFillText)) {
     console.log(`Booking appears confirmed for ${time} on ${config.targetDate || defaultTargetDateIso()}.`);
     await saveScreenshot(page, `submitted-${time.replace(":", "")}.png`);
@@ -421,10 +433,12 @@ async function attemptTime(page, gridUrl, time, { freshGrid = true } = {}) {
   if (config.dryRun) {
     await saveScreenshot(page, `ready-${time.replace(":", "")}.png`);
     console.log(`Dry run reached the booking screen for ${time}. No final submit clicked.`);
+    console.log(`[stage] Total click-to-submit-ready gap: ${tSafetyChecked - gapStart}ms (dry run stops here).`);
     return "dry-run";
   }
 
   console.log(`[${ts()}] Clicking the scoped submit button: Book teetime at ${time}.`);
+  console.log(`[stage] Total Book-click->submit-click gap: ${Date.now() - gapStart}ms.`);
   await submitButton.click();
   // From here a slot may be reserved in Verrol's name. Never book another one
   // in this run, even if partner entry below fails.
@@ -548,11 +562,28 @@ async function findBookingSubmitButton(page, time, timeoutMs) {
   // version took 3.9s on a comparable slot. Reverted - do not re-add a
   // filter-based fast path without a controlled live comparison proving it
   // first, exactly like this one.
+  //
+  // NARROWED CANDIDATE SELECTOR (27 Dec 2026, live A/B proven - see PR):
+  // every "Book" link on the grid (dozens before release, confirmed from
+  // real diagnostics dumps) also carries class "btn" (className is "button
+  // inlineBooking btn btn-success"), so the old selector's `a.btn, a.button`
+  // terms matched every single one of them as a candidate, each needing its
+  // own controlText() (4 sequential awaits) before reaching the real submit
+  // button. The real submit button is always a <button type="submit">
+  // (confirmed from every diagnostics capture this session), never an <a>,
+  // so excluding the Book links' own class (:not(.inlineBooking)) from the
+  // anchor terms removes that entire candidate set via a plain CSS selector
+  // - a different mechanism to the disproven Playwright-side .filter() above,
+  // not a retry of it. Live-timed before and after this change (same date,
+  // comparable grid state) to confirm it is actually faster, not just in
+  // theory - do not widen this selector back without the same proof.
   const deadline = Date.now() + timeoutMs;
   const label = new RegExp(`book\\s+tee\\s*time\\s+at\\s+${escapeRegex(time)}`, "i");
 
   while (Date.now() < deadline) {
-    const candidates = await page.locator("button, input[type='submit'], input[type='button'], a.btn, a.button").all();
+    const candidates = await page
+      .locator("button, input[type='submit'], input[type='button'], a.btn:not(.inlineBooking), a.button:not(.inlineBooking)")
+      .all();
     for (const candidate of candidates) {
       if (!label.test(await controlText(candidate))) continue;
       if (await waitVisible(candidate, 500)) return candidate;
