@@ -588,7 +588,13 @@ async function findBookingSubmitButton(page, time, timeoutMs) {
       if (!label.test(await controlText(candidate))) continue;
       if (await waitVisible(candidate, 500)) return candidate;
     }
-    await sleep(250);
+    // EXPERIMENTAL (27 Dec 2026, to be live A/B tested against 250ms before
+    // merging): shortened from 250ms now that the candidate scan above is
+    // cheap (narrowed selector, above) - a shorter poll interval means less
+    // time sitting idle between the inline form actually rendering and us
+    // noticing it. Revert to 250ms if the live timing does not show a real
+    // improvement, or if tighter polling shows any added page-load cost.
+    await sleep(50);
   }
 
   return null;
