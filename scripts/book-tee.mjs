@@ -588,13 +588,16 @@ async function findBookingSubmitButton(page, time, timeoutMs) {
       if (!label.test(await controlText(candidate))) continue;
       if (await waitVisible(candidate, 500)) return candidate;
     }
-    // EXPERIMENTAL (27 Dec 2026, to be live A/B tested against 250ms before
-    // merging): shortened from 250ms now that the candidate scan above is
-    // cheap (narrowed selector, above) - a shorter poll interval means less
-    // time sitting idle between the inline form actually rendering and us
-    // noticing it. Revert to 250ms if the live timing does not show a real
-    // improvement, or if tighter polling shows any added page-load cost.
-    await sleep(50);
+    // KNOWN DISPROVEN ATTEMPT (27 Dec 2026): shortening this to 50ms was
+    // tried on the theory that, with the candidate scan now cheap (narrowed
+    // selector, above), polling more often would only cost a few extra cheap
+    // scans while catching the rendered button sooner. A live A/B dispatch
+    // disproved it: 250ms averaged ~1022ms to find the button across 3
+    // samples; 50ms averaged ~1129ms across 3 samples - each extra
+    // page.locator(...).all() round trip costs more than the shorter idle
+    // wait saves. Left at 250ms - do not shorten this again without the same
+    // kind of live, same-conditions comparison.
+    await sleep(250);
   }
 
   return null;
