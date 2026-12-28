@@ -4,8 +4,8 @@ name: Booking clock
 # day (29 Nov, 2 Dec 2026). This workflow is a clock that stays running on
 # GitHub: each run lasts ~5.5 hours, then starts the next one itself. Runs
 # started by a workflow (workflow_dispatch) begin within seconds, unlike
-# scheduled ones. At 18:35-18:50 London on Sun/Tue/Thu it starts that day's
-# booking workflow, which then logs in at 18:59 and books at 19:00.
+# scheduled ones. At 18:35-18:50 London every day of the week it starts that
+# day's booking workflow, which then logs in at 18:59 and books at 19:00.
 #
 # Starts itself when this file is pushed. The schedule below only exists to
 # restart the clock if the chain ever breaks; it does not need to be on time.
@@ -46,8 +46,12 @@ jobs:
             day=$(date +%a); hm=$(date +%H%M); today=$(date +%F)
             case "$day" in
               Sun) wf=book-wrexham-tee.yml ;;
+              Mon) wf=book-wrexham-monday-0800.yml ;;
               Tue) wf=book-wrexham-tuesday-0800.yml ;;
+              Wed) wf=book-wrexham-wednesday-0800.yml ;;
               Thu) wf=book-wrexham-thursday-0800.yml ;;
+              Fri) wf=book-wrexham-friday-0800.yml ;;
+              Sat) wf=book-wrexham-saturday-0800.yml ;;
               *)   wf="" ;;
             esac
             if [ -n "$wf" ] && [ "$hm" -ge 1835 ] && [ "$hm" -le 1850 ] && [ "$started" != "$today" ]; then
