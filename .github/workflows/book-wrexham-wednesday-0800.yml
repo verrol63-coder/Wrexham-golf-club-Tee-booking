@@ -1,0 +1,213 @@
+name: Book Wrexham Wednesday tee
+
+on:
+  schedule:
+    # GitHub schedules use UTC and are NOT guaranteed to fire on time - a
+    # scheduled run on 2026-07-12 fired at 21:10 BST instead of 18:00 BST,
+    # over 3 hours late, causing both preferred tee times to be taken
+    # before the bot even logged in. Triggering much earlier (13:00 UTC /
+    # 14:00 BST) gives a large buffer: even a multi-hour GitHub delay
+    # should still land well before the 18:59 BST login target. The
+    # script's own internal clock-wait (WAIT_FOR_LOGIN/WAIT_FOR_1900)
+    # handles the precise timing once the job is actually running.
+    #
+    # A single cron still failed: 15 Nov fired at 19:16, 22 Nov never fired
+    # by 19:06. So there are now 15 triggers, at odd minutes (on-the-hour
+    # crons are the most delayed). Earliest is 13:41 UTC so the in-job wait
+    # stays under the 340-minute limit. Only one run books: concurrency queues
+    # the rest, and the "already attempted" marker below makes them skip.
+    - cron: "41 13 * * 3"
+    - cron: "03 14 * * 3"
+    - cron: "23 14 * * 3"
+    - cron: "47 14 * * 3"
+    - cron: "07 15 * * 3"
+    - cron: "29 15 * * 3"
+    - cron: "49 15 * * 3"
+    - cron: "11 16 * * 3"
+    - cron: "31 16 * * 3"
+    - cron: "53 16 * * 3"
+    - cron: "13 17 * * 3"
+    - cron: "29 17 * * 3"
+    - cron: "52 17 * * 3"
+    - cron: "17 18 * * 3"
+    - cron: "38 18 * * 3"
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: "Optional target date, YYYY-MM-DD. Blank means the Wednesday 7 days ahead."
+        required: false
+        type: string
+      source:
+        description: "Leave as manual. 'clock' is set by the booking clock workflow."
+        required: false
+        default: "manual"
+        type: string
+      dry_run:
+        description: "Run without submitting the final booking"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wrexham-wednesday-tee-booking
+  # An in-progress run (e.g. the live Sunday scheduled booking attempt) must
+  # never be killed by a later manual/test trigger - queue instead of cancel.
+  cancel-in-progress: false
+
+jobs:
+  book:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      TZ: Europe/London
+      BOOKING_URL: https://www.wrexhamgolfclub.co.uk/memberbooking/
+      LOGIN_URL: https://www.wrexhamgolfclub.co.uk/login.php
+      PRIMARY_TEE_TIME: "08:00"
+      SECONDARY_TEE_TIME: ""
+      # Widened from 07:50-08:40 (confirmed real failure, 10 Dec 2026): the
+      # narrow window was sized for a single player and found zero
+      # four-person slots for the full 5-minute retry window now that
+      # Tuesday is a four-ball (see the PLAYER_NAMES override below).
+      # Matches Sunday's already-proven four-ball fallback window.
+      FALLBACK_WINDOW_START: "07:00"
+      FALLBACK_WINDOW_END: "09:30"
+      PLAYER_NAMES: "Verrol Skerritt"
+      COURSE_ID: "779"
+      GROUP_ID: "1"
+      REQUIRE_BOOKING_WINDOW: "false"
+      BOOKING_WEEKDAYS: "Wed"
+      TARGET_DAYS_AHEAD: "7"
+      WAIT_FOR_LOGIN: "true"
+      LOGIN_AT: "18:59"
+      WAIT_FOR_1900: "true"
+      TARGET_DATE: ${{ github.event.inputs.target_date || '' }}
+      DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+      IG_MEMBER_ID: ${{ secrets.IG_MEMBER_ID }}
+      IG_PIN: ${{ secrets.IG_PIN }}
+
+    steps:
+      - name: Decide whether this scheduled run should book
+        id: gate
+        shell: bash
+        run: |
+          echo "today=$(date +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          now=$(date +%H%M)
+          echo "London time now: $now (event: ${{ github.event_name }})"
+          day=$(date +%a)
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.source }}" = "clock" ]; then automatic=true; else automatic=false; fi
+          if [ "$automatic" = "true" ] && [ "$day" != "$BOOKING_WEEKDAYS" ]; then
+            echo "Automatic run started on $day, not $BOOKING_WEEKDAYS (GitHub started it late) - skipping so it cannot book the wrong day."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ "$automatic" = "true" ] && [ "$now" -gt 1930 ]; then
+            echo "Automatic run started after 19:30 London - too late, skipping so it cannot surprise-book."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check if today's booking was already attempted
+        id: marker
+        if: (github.event_name == 'schedule' || github.event.inputs.source == 'clock') && steps.gate.outputs.skip != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .booking-attempted
+          key: wednesday-booking-attempted-${{ steps.gate.outputs.today }}
+          lookup-only: true
+
+      - name: Stop if another run already handled today
+        id: go
+        shell: bash
+        run: |
+          if [ "${{ steps.gate.outputs.skip }}" = "true" ] || [ "${{ steps.marker.outputs.cache-hit }}" = "true" ]; then
+            echo "Nothing to do for this run."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out repository
+        if: steps.go.outputs.run == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        if: steps.go.outputs.run == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Show runtime versions
+        if: steps.go.outputs.run == 'true'
+        shell: bash
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        if: steps.go.outputs.run == 'true'
+        shell: bash
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        if: steps.go.outputs.run == 'true'
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('**/package-lock.json') }}
+
+      - name: Install Chromium
+        if: steps.go.outputs.run == 'true'
+        shell: bash
+        run: npx playwright install --with-deps chromium
+
+      - name: Book tee
+        if: steps.go.outputs.run == 'true'
+        shell: bash
+        run: |
+          # Winter rule: up to and including 31 March 2027 books 08:40 as a
+          # four-ball (user instruction, 2026-12-08: override the single
+          # booking with a four-ball until 31 March 2027). From 1 April 2027
+          # it goes back to 08:00 and the single player automatically.
+          target="${TARGET_DATE:-$(date -d '+7 days' +%Y-%m-%d)}"
+          if [[ "$target" < "2027-04-01" ]]; then
+            export PRIMARY_TEE_TIME="08:40"
+            export PLAYER_NAMES="Verrol Skerritt, Richard Roberts, Dean Holmes, Eddie Buckley"
+          fi
+          echo "Target date $target - tee time $PRIMARY_TEE_TIME - players $PLAYER_NAMES"
+          npm run book
+
+      # Marked only once the booking actually succeeds (default step condition
+      # requires the job to still be in success status) - NOT before "Book tee"
+      # runs. Marking it early let a single bad run (any bug or transient site
+      # error, not just "no slots left") silently cancel all 14 other backup
+      # triggers for the day, since they'd see the marker and skip without ever
+      # trying. Now a failed attempt leaves the marker unset so the next queued
+      # trigger gets a real chance to retry.
+      - name: Mark today's booking as attempted (stops queued duplicate runs)
+        if: steps.go.outputs.run == 'true' && (github.event_name == 'schedule' || github.event.inputs.source == 'clock')
+        shell: bash
+        run: echo "attempted ${{ github.run_id }}" > .booking-attempted
+
+      - name: Save attempted marker
+        if: steps.go.outputs.run == 'true' && (github.event_name == 'schedule' || github.event.inputs.source == 'clock')
+        uses: actions/cache/save@v4
+        with:
+          path: .booking-attempted
+          key: wednesday-booking-attempted-${{ steps.gate.outputs.today }}
+
+      - name: Upload run artifacts
+        if: always() && steps.go.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: booking-run-artifacts
+          path: artifacts/
+          if-no-files-found: ignore
